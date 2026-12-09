@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>岗位采集 · 简历定向 Agent</title>
+  <link rel="stylesheet" href="panel.css">
+  <script type="module" src="panel.js"></script>
+  <script type="module" src="local-panel.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <span>简历定向 Agent</span>
+    <a id="agent-task-link" href="#agent-tasks" hidden>本机任务</a>
+  </header>
+  <main>
+    <details id="agent-connection" class="connection">
+      <summary><span>本机 Agent</span><span id="agent-status" role="status">检查连接…</span></summary>
+      <form id="agent-pair" class="stack">
+        <p class="hint">在本机工作台的「浏览器配对」中输入扩展 ID 并生成配对码。</p>
+        <label for="agent-extension-id">本扩展 ID</label>
+        <input id="agent-extension-id" readonly spellcheck="false">
+        <label for="agent-port">工作台端口</label>
+        <input id="agent-port" type="number" min="1" max="65535" value="8765" required>
+        <label for="agent-code">一次性配对码</label>
+        <input id="agent-code" type="password" autocomplete="off" spellcheck="false" required>
+        <button type="submit" class="primary">连接本机 Agent</button>
+        <a id="agent-workspace" href="http://127.0.0.1:8765/" target="_blank" rel="noopener noreferrer">打开本机工作台</a>
+      </form>
+      <div id="agent-connected" class="stack" hidden>
+        <a id="agent-connected-url" href="http://127.0.0.1:8765/" target="_blank" rel="noopener noreferrer">打开本机工作台</a>
+        <button id="agent-refresh" type="button">刷新连接与已授权简历</button>
+        <button id="agent-repair" type="button">使用新配对码</button>
+      </div>
+      <p class="status" id="agent-feedback" role="status"></p>
+    </details>
+    <section aria-labelledby="capture-title">
+      <h1 id="capture-title">岗位采集</h1>
+      <dl class="sources">
+        <div><dt>当前网页</dt><dd id="current-page">正在识别…</dd></div>
+        <div><dt>草稿来源</dt><dd id="draft-source">—</dd></div>
+      </dl>
+      <div class="capture-actions">
+        <button type="button" class="primary" id="read-page" disabled>读取当前岗位</button>
+        <button type="button" id="read-selection" disabled>导入选中原文</button>
+      </div>
+      <p id="capture-status" class="status" role="status">在岗位详情页点击工具栏的扩展图标授权，再读取正文。</p>
+      <details id="manual">
+        <summary>手动粘贴原文</summary>
+        <form id="manual-form">
+          <label for="manual-source">原网页链接</label>
+          <input id="manual-source" type="url" required placeholder="https://…" autocomplete="off" spellcheck="false">
+          <label for="manual-text">网页原文</label>
+          <textarea id="manual-text" rows="4" required placeholder="粘贴岗位职责和任职要求"></textarea>
+          <button type="submit">导入粘贴原文</button>
+        </form>
+      </details>
+    </section>
+
+    <section aria-labelledby="draft-title">
+      <div class="section-heading">
+        <h2 id="draft-title">岗位草稿</h2>
+        <span id="draft-state" class="badge" hidden></span>
+      </div>
+      <p id="empty-draft" class="empty">读取岗位或导入原文后，可在这里核对并编辑 JD。</p>
+      <div id="draft-editor" hidden>
+        <p id="draft-note" class="notice" role="status" hidden></p>
+        <details id="metadata">
+          <summary>岗位信息</summary>
+          <div class="metadata-fields">
+            <label>岗位名称<input type="text" data-field="title" placeholder="待确认"></label>
+            <label>岗位编号<input type="text" data-field="job_number" placeholder="待确认"></label>
+            <label>公司<input type="text" data-field="company" placeholder="待确认"></label>
+            <label>地点<input type="text" data-field="location" placeholder="待确认"></label>
+          </div>
+        </details>
+        <div class="editor-label">
+          <label for="jd-text">JD 正文</label>
+          <span id="character-count"></span>
+        </div>
+        <textarea id="jd-text" rows="10" aria-describedby="draft-feedback" spellcheck="false"></textarea>
+        <p class="status" id="draft-feedback" role="status"></p>
+        <div class="export-actions">
+          <button type="button" class="primary" id="copy-jd">复制 JD</button>
+          <button type="button" id="export-draft">下载 JSON</button>
+        </div>
+      </div>
+    </section>
+    <section aria-labelledby="submit-title">
+      <h2 id="submit-title">提交给本机 Agent</h2>
+      <p id="agent-submit-prompt" class="status">配对后可从岗位草稿创建本机任务。</p>
+      <form id="agent-submit" class="stack" hidden>
+        <fieldset id="agent-resume-fields">
+          <legend>简历来源</legend>
+          <label class="choice"><input type="radio" name="resume-mode" value="profile">只使用已确认的档案事实</label>
+          <label class="choice"><input type="radio" name="resume-mode" value="shared">使用工作台已授权的原简历</label>
+          <select id="agent-resume-select" aria-label="已授权的原简历" hidden></select>
+          <label class="choice"><input type="radio" name="resume-mode" value="paste">粘贴本次使用的原简历</label>
+          <textarea id="agent-resume-text" aria-label="本次原简历文本" rows="4" hidden></textarea>
+        </fieldset>
+        <label class="choice"><input type="checkbox" id="agent-confirm-jd">我已核对 JD 和简历来源</label>
+        <button type="submit" class="primary">启动 Agent</button>
+        <button type="button" id="agent-new-task" hidden>用相同内容另建任务</button>
+      </form>
+      <p class="status" id="agent-submit-feedback" role="status"></p>
+    </section>
+    <section aria-labelledby="agent-task-title" id="agent-tasks" hidden>
+      <div class="section-heading">
+        <h2 id="agent-task-title" tabindex="-1">本机任务</h2>
+        <button type="button" id="agent-load-tasks">刷新</button>
+      </div>
+      <label class="stack" for="agent-task-select">扩展任务记录
+        <select id="agent-task-select"></select>
+      </label>
+      <p class="status" id="agent-task-id"></p>
+      <p class="status" id="agent-task-feedback" role="status"></p>
+      <div id="agent-task" hidden>
+        <div id="task-action"></div>
+        <details open>
+          <summary>材料下载</summary>
+          <div id="task-materials" class="stack"></div>
+        </details>
+        <details>
+          <summary>公开来源与调研</summary>
+          <div id="task-sources"></div>
+        </details>
+        <details>
+          <summary>岗位要求与证据</summary>
+          <div id="task-evidence"></div>
+        </details>
+        <details id="task-review-section">
+          <summary>投递材料审阅</summary>
+          <p class="status" id="task-review-notice" role="status"></p>
+          <div id="task-review"></div>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="replacement" aria-labelledby="replacement-title" aria-describedby="replacement-description">
+    <form method="dialog">
+      <h2 id="replacement-title">替换当前草稿？</h2>
+      <p id="replacement-description">当前草稿含手动修改。替换后将使用这次读取的内容和来源。</p>
+      <p id="replacement-source" class="replacement-source"></p>
+      <div class="export-actions">
+        <button value="keep" autofocus>保留原草稿</button>
+        <button class="primary" value="replace">替换草稿</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

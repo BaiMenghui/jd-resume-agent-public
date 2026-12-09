@@ -1,0 +1,38 @@
+[
+  {
+    "id": "longshine-fde",
+    "kind": "live",
+    "url": "https://longshine1.zhiye.com/campus/detail?jobAdId=4ed827f7-210f-4e6b-820f-a91685ea9825",
+    "expect": {"method": "dom", "job_number": "J16223", "required_text": ["前沿部署工程师", "工作职责", "任职资格", "智能体", "出差"], "preserve_query": ["jobAdId"]}
+  },
+  {
+    "id": "spa-pending",
+    "kind": "fixture",
+    "setup": "先渲染加载状态，再动态添加包含标题、职责与任职资格的唯一可见岗位。",
+    "expect": {"initial": "loading_or_unavailable", "after_retry": "editable_draft"}
+  },
+  {
+    "id": "collapsed-section",
+    "kind": "fixture",
+    "setup": "只展示岗位标题，折叠职责与任职资格；展开后补齐正文。",
+    "expect": {"initial": "selection_or_retry", "after_expand": "editable_draft"}
+  },
+  {
+    "id": "multiple-postings",
+    "kind": "fixture",
+    "setup": "同一页面有两个岗位详情和推荐列表，用户只选中目标岗位正文。",
+    "expect": {"initial": "selection_or_retry", "after_selection": {"method": "selection", "other_postings_included": false}}
+  },
+  {
+    "id": "tab-switch-after-edit",
+    "kind": "fixture",
+    "setup": "读取岗位 A 后手动修改预览，切换至岗位 B 再试。",
+    "expect": {"silent_replace": false, "old_source_retained": true}
+  },
+  {
+    "id": "blocked-input",
+    "kind": "fixture",
+    "setup": "打开浏览器设置页、受限子框架或只有岗位图片的页面。",
+    "expect": {"editable_empty_page_is_success": false, "fallback_available": true}
+  }
+]

@@ -1,0 +1,4 @@
+[
+  {"id":"DEMO-01","text":"在练习项目中使用 Python 清洗示例订单文件，并把无效时间记录写入错误文件。","source":"虚构示例，用于演示档案格式","confirmed":true},
+  {"id":"DEMO-02","text":"计划对处理耗时开展对照测试。","source":"虚构示例，用于演示档案格式","confirmed":false}
+]

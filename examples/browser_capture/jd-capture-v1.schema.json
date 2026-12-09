@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Browser JD capture v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "source_type", "source_url", "captured_at", "method", "jd_text"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "source_type": {"const": "browser_page"},
+    "source_url": {"type": "string", "format": "uri", "pattern": "^https?://", "maxLength": 2048},
+    "captured_at": {"type": "string", "format": "date-time"},
+    "method": {"enum": ["dom", "selection"]},
+    "jd_text": {"type": "string", "minLength": 30, "maxLength": 15000, "pattern": "\\S"},
+    "title": {"type": "string", "minLength": 1, "maxLength": 200, "pattern": "\\S"},
+    "company": {"type": "string", "minLength": 1, "maxLength": 200, "pattern": "\\S"},
+    "location": {"type": "string", "minLength": 1, "maxLength": 120, "pattern": "\\S"},
+    "job_number": {"type": "string", "minLength": 1, "maxLength": 120, "pattern": "\\S"},
+    "edited": {"type": "boolean"}
+  }
+}

@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>简历定向 Agent</title>
+  <link rel="icon" href="/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/app.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">跳至工作台</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/"><img src="/mark.svg" alt="" width="26" height="30">简历定向 Agent</a>
+      <nav class="header-actions" aria-label="工作台管理">
+        <button class="text-button" id="open-browser-pairing" type="button">浏览器配对</button>
+        <button class="text-button" id="open-profile" type="button">个人数据档案</button>
+        <button class="text-button" id="open-history" type="button">任务历史</button>
+        <button class="secondary" id="new-session" type="button">新建会话</button>
+      </nav>
+    </div>
+  </header>
+  <main id="main">
+    <h1>岗位调研与简历审阅</h1>
+    <nav class="workflow" aria-label="工作台区段">
+      <a href="#input" aria-current="location">岗位输入</a>
+      <a href="#evidence">岗位要求与证据</a>
+      <a href="#materials">材料下载</a>
+      <a href="#review">简历审阅</a>
+    </nav>
+    <div class="workspace">
+      <section class="panel input-panel" id="input" aria-labelledby="input-title">
+        <h2 id="input-title">岗位输入</h2>
+        <form id="job-form">
+          <fieldset class="source-group">
+            <legend>来源</legend>
+            <div class="segments">
+              <label><input name="source" type="radio" value="text" checked><span>粘贴 JD</span></label>
+              <label><input name="source" type="radio" value="url"><span>公开链接</span></label>
+              <label><input name="source" type="radio" value="image"><span>岗位截图</span></label>
+            </div>
+          </fieldset>
+          <div id="url-source" class="field" hidden>
+            <label for="job-url">公开岗位链接</label>
+            <input id="job-url" type="url" inputmode="url" maxlength="2048" placeholder="https://…" autocomplete="off">
+          </div>
+          <div id="image-source" class="field" hidden>
+            <label for="job-image">选择岗位截图</label>
+            <input id="job-image" type="file" accept="image/png,image/jpeg,image/webp">
+            <small>PNG、JPEG 或 WebP，最多 8 MB。</small>
+          </div>
+          <button class="secondary" id="preview-button" type="button" hidden>读取 JD</button>
+          <div class="field">
+            <label for="job-text" id="job-label">JD 内容 <span>（必填）</span></label>
+            <textarea id="job-text" rows="7" minlength="30" maxlength="15000" required
+              placeholder="粘贴公司、岗位标题、岗位职责和任职要求。"></textarea>
+          </div>
+          <div class="field">
+            <div class="field-heading">
+              <label for="resume-text">现有简历 <span>（可选）</span></label>
+              <button class="secondary" id="upload-resume" type="button" aria-describedby="resume-help">上传简历</button>
+            </div>
+            <input id="resume-file" type="file" accept=".pdf,.docx,.png,.jpg,.jpeg,.webp,.txt,.md" hidden>
+            <textarea id="resume-text" rows="5" maxlength="20000" placeholder="粘贴要对照的简历原文。"></textarea>
+            <small id="resume-help">支持 PDF、DOCX、图片、TXT 和 Markdown，最多 8 MB，PDF 最多 12 页。旧版 .doc 请另存为 .docx。</small>
+            <p class="feedback" id="resume-feedback" role="status"></p>
+          </div>
+          <details class="task-options">
+            <summary>本次任务目标</summary>
+            <label class="sr-only" for="goal">本次任务目标</label>
+            <textarea id="goal" rows="3" maxlength="1500" placeholder="例如只分析岗位匹配情况。"></textarea>
+          </details>
+          <button class="primary start" id="start" type="submit">开始调研</button>
+          <p class="feedback" id="input-feedback" role="status"></p>
+        </form>
+      </section>
+      <div class="results">
+        <div class="panel evidence-panel">
+          <section id="evidence" aria-labelledby="evidence-title">
+            <div class="section-heading">
+              <h2 id="evidence-title">岗位要求与证据</h2>
+              <span class="run-status" id="run-status" role="status">等待输入</span>
+            </div>
+            <div id="run-action"></div>
+            <div id="fact-notice" class="fact-notice" hidden>
+              <p>本次任务没有已确认的个人事实。新入库的事实供新任务使用。</p>
+              <button class="secondary" id="open-facts" type="button">打开个人数据档案</button>
+            </div>
+            <div class="metrics" id="metrics" hidden></div>
+            <div id="requirements">
+              <div class="empty work-empty">
+                <img src="/mark.svg" width="26" height="30" alt="">
+                <div>
+                  <p><strong>填写岗位信息后开始调研</strong></p>
+                  <p>在这里查看 JD 原文、匹配理由和事实出处。</p>
+                </div>
+              </div>
+            </div>
+            <details id="trace" class="trace" hidden>
+              <summary>Agent 调用记录</summary>
+              <ol id="trace-items"></ol>
+            </details>
+          </section>
+          <section id="research" aria-labelledby="research-title">
+            <h2 id="research-title">调研来源</h2>
+            <div id="sources"><p class="empty compact">面试经验和公开岗位要求的来源会列在这里。</p></div>
+          </section>
+        </div>
+        <section class="panel" id="materials" aria-labelledby="materials-title">
+          <h2 id="materials-title">材料下载</h2>
+          <div id="material-downloads">
+            <p class="empty compact">开始任务后，可下载已保存的原文排版和岗位研究。</p>
+          </div>
+        </section>
+        <section class="panel" id="review" aria-labelledby="review-title">
+          <h2 id="review-title" tabindex="-1">简历审阅</h2>
+          <p class="feedback review-alert" id="review-notice" role="status"></p>
+          <div id="review-content"><p class="empty compact">有复用建议、改写候选或招呼话术时，可在这里审阅并确认导出。</p></div>
+        </section>
+      </div>
+    </div>
+  </main>
+  <dialog id="history" aria-labelledby="history-title">
+    <div class="section-heading">
+      <h2 id="history-title">任务历史</h2>
+      <form method="dialog"><button class="secondary">关闭</button></form>
+    </div>
+    <div id="history-items" aria-live="polite"></div>
+  </dialog>
+  <dialog id="browser-pairing" aria-labelledby="browser-pairing-title">
+    <div class="section-heading">
+      <h2 id="browser-pairing-title">浏览器配对</h2>
+      <form method="dialog"><button class="secondary">关闭</button></form>
+    </div>
+    <form id="browser-admin-form">
+      <fieldset id="browser-admin-controls" class="plain-fieldset">
+        <div class="field">
+          <label for="browser-extension-id">扩展 ID</label>
+          <input id="browser-extension-id" autocomplete="off" spellcheck="false" pattern="[a-p]{32}" required
+            aria-describedby="browser-admin-guide">
+          <p id="browser-admin-guide" class="review-note">从扩展侧栏或浏览器的扩展管理页复制 ID。工作台需用相同 ID 启动。</p>
+        </div>
+        <div class="actions">
+          <button class="primary" name="action" value="issue">生成配对码</button>
+        </div>
+        <div id="browser-code-block" class="field" hidden>
+          <label for="browser-pair-code">一次性配对码 <span id="browser-code-expiry"></span></label>
+          <input id="browser-pair-code" readonly autocomplete="off" spellcheck="false">
+          <button id="browser-copy-code" class="secondary" type="button">复制配对码</button>
+        </div>
+        <section class="browser-resume-access" aria-labelledby="browser-resume-title">
+          <h3 id="browser-resume-title">原简历授权</h3>
+          <p class="review-note">授权后，当前扩展可在新任务中选用该历史任务的原简历。撤销授权后，已创建任务继续保留其简历快照。</p>
+          <div class="field">
+            <label for="browser-resume-task">已有任务</label>
+            <select id="browser-resume-task"></select>
+          </div>
+          <div class="actions">
+            <button class="secondary" name="action" value="share_resume">授权所选原简历</button>
+            <button class="secondary" name="action" value="unshare_resume">撤销所选授权</button>
+          </div>
+        </section>
+        <section class="browser-resume-access" aria-labelledby="browser-revoke-title">
+          <h3 id="browser-revoke-title">撤销扩展连接</h3>
+          <label class="review-choice"><input type="checkbox" id="browser-revoke-confirm">
+            撤销当前扩展的配对和全部原简历授权
+          </label>
+          <button class="secondary" name="action" value="revoke">确认撤销</button>
+        </section>
+      </fieldset>
+      <p class="feedback" id="browser-admin-feedback" role="status"></p>
+    </form>
+  </dialog>
+  <dialog id="profile" aria-labelledby="profile-title">
+    <div class="section-heading">
+      <h2 id="profile-title">个人数据档案</h2>
+      <form method="dialog"><button class="secondary">关闭</button></form>
+    </div>
+    <p class="feedback" id="profile-feedback" role="status"></p>
+    <div class="profile-grid">
+      <div class="profile-drafting">
+        <section aria-labelledby="material-title">
+          <h3 id="material-title">新建经历草稿</h3>
+          <form id="profile-material">
+            <fieldset id="profile-material-controls" class="plain-fieldset">
+              <div class="field">
+                <label for="material-name">材料名称</label>
+                <input id="material-name" type="text" required maxlength="200" placeholder="例如 项目经历整理">
+              </div>
+              <div class="field">
+                <div class="field-heading">
+                  <label for="material-text">经历材料</label>
+                  <button class="secondary" id="copy-resume" type="button">使用当前简历文字</button>
+                </div>
+                <textarea id="material-text" rows="6" required maxlength="18000" aria-describedby="material-help" placeholder="每行写一项真实经历，也可粘贴材料后整理。"></textarea>
+                <small id="material-help">最多 18,000 字。勾选确认后，事实才供新任务使用。</small>
+              </div>
+              <div class="actions">
+                <button class="primary" type="submit">用免费模型整理</button>
+                <button class="secondary" id="choose-lines" type="button" aria-expanded="false" aria-controls="manual-lines">手动选原文行</button>
+              </div>
+              <div id="manual-lines" hidden>
+                <p class="review-note">按原文行号选择，空行也计数。每行 3–500 字，最多选择 24 行。</p>
+                <div id="line-items" class="profile-list"></div>
+                <button class="secondary" id="save-lines" type="button">生成所选行草稿</button>
+              </div>
+            </fieldset>
+          </form>
+        </section>
+        <section class="profile-review" id="draft-review" aria-labelledby="draft-review-title" hidden>
+          <h3 id="draft-review-title" tabindex="-1">审阅候选事实</h3>
+          <form id="confirm-facts">
+            <fieldset class="plain-fieldset" id="confirm-controls">
+              <div id="candidate-items" class="profile-list"></div>
+              <button class="primary" id="confirm-selected" type="submit">确认所选事实入库</button>
+            </fieldset>
+          </form>
+        </section>
+      </div>
+      <div class="profile-library">
+        <section aria-labelledby="profile-facts-title">
+          <h3 id="profile-facts-title">已入库事实 <span id="fact-count"></span></h3>
+          <div id="profile-facts" class="profile-list"></div>
+        </section>
+        <section aria-labelledby="profile-drafts-title">
+          <h3 id="profile-drafts-title">草稿记录</h3>
+          <div id="profile-drafts" class="profile-list"></div>
+        </section>
+      </div>
+    </div>
+  </dialog>
+</body>
+</html>
