@@ -18,15 +18,14 @@ from pathlib import Path
 from urllib.parse import urlsplit
 from uuid import uuid4
 
-from .__main__ import PROFILE, ROOT, USER_SKILLS, configured_keys, configured_text_model, render_research, save_report
+from .__main__ import PROFILE, ROOT, configured_keys, configured_text_model, render_research, save_report, task_agent
 from .agent import Agent, Run, check_simulation_context, fingerprint
 from .browser_access import BrowserAccess, BrowserError, normalize_capture
 from .checkpoint import Checkpoint
 from .intake import MAX_MATERIAL, approve_facts, draft_from_lines, extract_from_lines, material_lines, read_draft, write_draft
-from .providers import RUN_BUDGET_SECONDS, FreeGlm, ProviderError, TavilySearch, provider_budget, read_job_url
+from .providers import RUN_BUDGET_SECONDS, FreeGlm, ProviderError, provider_budget, read_job_url
 from .resume_docx import resume_files
 from .resume_input import ocr_job_image, ocr_resume, preview_resume, safe_filename
-from .skills import registry
 
 
 STATIC = Path(__file__).with_name("static")
@@ -84,12 +83,7 @@ class Workspace:
         self.browser = browser
 
     def make_agent(self, ask, *, check_credits=False):
-        keys = configured_keys()
-        search = TavilySearch(keys["TAVILY_API_KEY"])
-        model = configured_text_model(keys)
-        if check_credits and search.credits_left() < 2:
-            raise ProviderError("启动调研至少需要两次免费搜索额度。")
-        return Agent(model, search, registry(USER_SKILLS), ask)
+        return task_agent(configured_keys(), ask, check_credits=check_credits)
 
     def preview(self, data):
         if data.get("source") == "url":
@@ -706,14 +700,27 @@ def main():
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--extension-id", action="append", default=[],
                         help="启用受限浏览器接入，可重复指定 Edge/Chrome 扩展 ID")
+    parser.add_argument("--open-browser", action="store_true", help="启动后打开本机工作台")
+    parser.add_argument("--prepare-extension", action="store_true",
+                        help="为 Chrome 和 Edge 生成本机专属扩展副本，并预置一次性连接信息")
     args = parser.parse_args()
     try:
+        if args.prepare_extension:
+            from .quick_start import extension_folders
+            folders = extension_folders(ROOT)
+            args.extension_id.extend(folders)
         access = BrowserAccess(ROOT / "data" / "browser-access.sqlite3", args.extension_id) if args.extension_id else None
     except ValueError as error:
         parser.error(str(error))
     with ThreadingHTTPServer(("127.0.0.1", args.port), Handler) as server:
+        if args.prepare_extension:
+            from .quick_start import prepare_extensions
+            prepare_extensions(ROOT, folders, access, server.server_port)
         server.workspace = Workspace(ROOT / "exports", browser=access)
         print(f"简历定向 Agent 工作台：http://127.0.0.1:{server.server_port}", flush=True)
+        if args.open_browser:
+            import webbrowser
+            webbrowser.open(f"http://127.0.0.1:{server.server_port}/")
         try:
             server.serve_forever()
         except KeyboardInterrupt:

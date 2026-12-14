@@ -11,7 +11,7 @@ skills/user/
 .env.*
 !.env.example
 .agents/
-skills/
+/skills/
 *.pem
 *.key
 *.pfx
@@ -20,3 +20,4 @@ skills/
 *.pdf
 *.docx
 *.doc
+local-pair.json

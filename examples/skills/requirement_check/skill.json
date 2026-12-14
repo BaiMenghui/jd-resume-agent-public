@@ -1,0 +1,9 @@
+{
+  "id": "requirement_check",
+  "description": "检查 JD 中哪些是明确的硬性要求，哪些只是加分项或需要澄清。",
+  "inputs": ["job"],
+  "parameters": {
+    "focus": {"type": "string", "description": "本次优先核对的岗位方向"}
+  },
+  "required": ["focus"]
+}

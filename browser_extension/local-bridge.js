@@ -7,8 +7,19 @@ export function workspaceUrl(port) {
   return `http://127.0.0.1:${value}`;
 }
 
-export function readConnection() {
-  return chrome.storage.local.get(connectionKey).then((data) => data[connectionKey]);
+export async function readConnection() {
+  const saved = (await chrome.storage.local.get(connectionKey))[connectionKey];
+  if (saved) return saved;
+  // Only a locally prepared copy contains this short-lived, single-use grant.
+  try {
+    const response = await fetch(chrome.runtime.getURL("local-pair.json"), { cache: "no-store" });
+    if (!response.ok) return undefined;
+    const grant = await response.json();
+    if (grant.owner !== chrome.runtime.id || !/^[A-Za-z0-9_-]{24}$/.test(grant.code)) return undefined;
+    return await connect(grant.port, grant.code);
+  } catch {
+    return undefined;
+  }
 }
 
 async function post(port, path, data, { token, binary = false } = {}) {

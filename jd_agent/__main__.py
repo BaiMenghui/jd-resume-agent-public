@@ -66,6 +66,26 @@ def configured_text_model(keys=None):
     raise ValueError("JD_AGENT_TEXT_PROVIDER 只支持 glm 或 ollama。")
 
 
+def local_matching(keys):
+    provider = os.getenv("JD_AGENT_TEXT_PROVIDER", "glm").strip().lower()
+    return provider == "glm" and not keys["GLM_API_KEY"]
+
+
+def task_agent(keys, ask, *, check_credits=False):
+    from .local_match import LocalMatch
+
+    if local_matching(keys):
+        return LocalMatch(ask)
+    model = configured_text_model(keys)
+    search = TavilySearch(keys["TAVILY_API_KEY"]) if keys["TAVILY_API_KEY"] else None
+    if search and check_credits and search.credits_left() < 2:
+        raise ProviderError("启动调研至少需要两次免费搜索额度。")
+    skills = registry(USER_SKILLS)
+    if search is None:
+        skills.pop("search_job_web", None)
+    return Agent(model, search, skills, ask, search_enabled=search is not None)
+
+
 def source_text(args, glm_key):
     if args.url:
         return read_job_url(args.url)
@@ -78,11 +98,14 @@ def source_text(args, glm_key):
 
 def doctor(args):
     keys = configured_keys()
+    if local_matching(keys) and not args.image:
+        print("本地匹配可用，无需密钥。支持原文对照与 Word 排版。未启用模型和联网调研。")
+        return
     model = configured_text_model(keys)
     print(f"文本模型：{model.name}；云端截图模型：{FreeGlm.vision_name}")
     for name, value in keys.items():
         print(f"{name}：{'已配置' if value else '待填写'}")
-    required = {"TAVILY_API_KEY"}
+    required = set()
     if model.protocol == "glm" or args.image:
         required.add("GLM_API_KEY")
     missing = sorted(name for name in required if not keys[name])
@@ -93,10 +116,13 @@ def doctor(args):
             raise ValueError("检查图片识别时请同时指定 --live。")
         print("配置检查通过。用 doctor --live 验证模型工具调用与搜索账户状态。")
         return
-    credits = TavilySearch(keys["TAVILY_API_KEY"]).credits_left()
-    print(f"Tavily 免费额度剩余：{credits}。")
-    if not credits:
-        raise ProviderError("Tavily 免费搜索额度已用完。")
+    if keys["TAVILY_API_KEY"]:
+        credits = TavilySearch(keys["TAVILY_API_KEY"]).credits_left()
+        print(f"Tavily 免费额度剩余：{credits}。")
+        if not credits:
+            raise ProviderError("Tavily 免费搜索额度已用完。")
+    else:
+        print("未配置搜索，按 JD 原文分析。")
     probe = Skill("verify_connection", "返回用于校验工具连接的标识。", {}).definition()
     messages = [{"role": "user", "content": "请调用 verify_connection 一次，然后原样返回工具给出的标识。"}]
     reply = model.reply(messages, [probe])
@@ -209,10 +235,7 @@ def confirm_export(directory, run):
 
 def run_task(args):
     keys = configured_keys()
-    model = configured_text_model(keys)
-    searcher = TavilySearch(keys["TAVILY_API_KEY"])
-    if searcher.credits_left() < 2:
-        raise ProviderError("启动调研至少需要两次免费搜索额度。")
+    agent = task_agent(keys, lambda question: input(f"\n{question}\n> "), check_credits=True)
     job = source_text(args, keys["GLM_API_KEY"])
     if len(job) < 30:
         raise ValueError("岗位正文太短，请提供包含公司、岗位和要求的清晰截图或可读链接。")
@@ -224,7 +247,6 @@ def run_task(args):
             lambda image: ocr_resume(image, lambda: FreeGlm(keys["GLM_API_KEY"], vision=True)))["resume"]
     facts = read_facts(args.facts) if args.facts else PROFILE.list_facts()
     run = Run(job=job[:15_000], resume=resume[:20_000], facts=facts, matching_enabled=True)
-    agent = Agent(model, searcher, registry(USER_SKILLS), ask=lambda question: input(f"\n{question}\n> "))
     directory = ROOT / "exports" / f"{datetime.now():%Y%m%d-%H%M%S}-{uuid4().hex[:6]}"
     directory.mkdir(parents=True, exist_ok=False)
     checkpoint = Checkpoint(directory)
@@ -268,8 +290,7 @@ def resume_task(run_id):
             show_result(directory, run, result)
             return
         keys = configured_keys()
-        agent = Agent(configured_text_model(keys), TavilySearch(keys["TAVILY_API_KEY"]), registry(USER_SKILLS),
-                      ask=lambda question: input(f"\n{question}\n> "))
+        agent = task_agent(keys, lambda question: input(f"\n{question}\n> "))
         continue_run(checkpoint, agent, run, goal, messages)
 
 
